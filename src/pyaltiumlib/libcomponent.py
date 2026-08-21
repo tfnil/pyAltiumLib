@@ -71,21 +71,26 @@ class LibComponent:
       
     def draw_svg(self, graphic, size_x: float, size_y: float,
                  draw_bbox: bool = False, draw_designator: bool = False,
-                 layer_kinds=None) -> None:
+                 layer_kinds=None, part_id: int = None) -> None:
         """
         Draw all drawable and initialized records the component to an svg drawing.
         All records are autoscaled to fit the given drawing object size.
 
         :param svgwrite.Drawing graphic: the svgwrite drawing object
         :param float size_x: The width of the svgwrite drawing object
-        :param float size_y: The height of the svgwrite drawing object        
+        :param float size_y: The height of the svgwrite drawing object
         :param bool optional draw_bbox: Draw bounding boxes
-        
+
         :param bool optional draw_designator: Draw designator elements
-            
+
+        :param int optional part_id: For multi-part schematic symbols, draw only the given
+            part (plus records common to every part, i.e. ``owner_part_id == -1``). Default
+            ``None`` draws every part overlaid. Has no effect on records without an
+            ``owner_part_id`` attribute (e.g. PCB records).
+
         :raises ImportError: If 'svgwrite' module is not installed.
         :raises ValueError: If 'graphic' is not the right instance.
-        """    
+        """
         
         try:
             import svgwrite
@@ -103,6 +108,8 @@ class LibComponent:
         for obj in self.Records:
             if hasattr(obj, 'draw_svg') and callable(getattr(obj, 'draw_svg')):
                 if obj.is_drawable and not any(x in type(obj).__name__ for x in supressed_elements):
+                    if part_id is not None and hasattr(obj, 'owner_part_id') and obj.owner_part_id not in (-1, part_id):
+                        continue
                     validObj.append(obj)
                 else:
                     logger.info(f"Object: {obj} has drawing function but is not marked as drawable.")

@@ -136,5 +136,27 @@ fp.draw_svg(dwg, 500, 500, layer_kinds=["TopCourtyard", "TopAssembly"])
 fp.draw_svg(dwg, 500, 500, layer_kinds=[PCBLayerKind(0x0B), "TopAssembly"])
 ```
 
+## Multi-Part Schematic Symbols
+
+An Altium schematic symbol can have multiple **parts** (e.g. a relay with several poles, a
+multi-gate logic IC). Each record carries an `OwnerPartId`, parsed into `GenericSchRecord.owner_part_id`
+(int): `-1` means "common to every part, always shown" (component/designator/parameter records);
+a positive value is the 1-based part number that record belongs to. `SchLibSymbol.PartCount` gives
+the number of real parts (already `partcount - 1`, per Altium's on-disk convention of storing
+`PartCount + 1`).
+
+### `draw_svg(..., part_id=None)`
+Shared by `SchLibSymbol` and `PcbLibFootprint` (both extend `LibComponent`). When `part_id` is
+given, only records with `owner_part_id in (-1, part_id)` are drawn, and autoscaling fits that
+subset's bounding box (not the whole symbol's). Default `None` draws every part overlaid, same as
+before this parameter existed. PCB records have no `owner_part_id`, so this is always a no-op for
+`PcbLib` footprints.
+
+```python
+for part in range(1, symbol.PartCount + 1):
+    dwg = svgwrite.Drawing(size=(300, 300))
+    symbol.draw_svg(dwg, 300, 300, part_id=part)   # one part per drawing
+```
+
 ## Known Issues / Open Questions
 - `Library/LayerKindMapping` container must be opened via `self.OleObj.openstream("Library/LayerKindMapping/Data")` directly — not via `_OpenStream()` because that method sanitizes `/` in container names
