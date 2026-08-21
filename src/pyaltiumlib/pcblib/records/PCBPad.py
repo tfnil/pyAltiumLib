@@ -157,7 +157,29 @@ class PcbPad(GenericPCBRecord):
         return [CoordinatePoint(Coordinate(min_x), Coordinate(min_y)),
                 CoordinatePoint(Coordinate(max_x), Coordinate(max_y))]
 
-    
+
+    def get_shape_for_layer(self, ref_layer: int) -> PCBPadShape:
+        """
+        Returns the pad shape that currently applies to the given physical layer (1-32).
+
+        Prefers the modern per-layer shape data (`shape_layers`) when `has_round_rect`
+        is set, since the legacy `shape_top`/`shape_middle`/`shape_bottom` fields can be
+        a stale mirror left over from an older Altium pad-stack editor.
+
+        :param int ref_layer: Physical layer number (1-32) to resolve the shape for
+        :return: The effective :ref:`DataTypePCBPadShape` for that layer
+        """
+        if self.has_round_rect and self.shape_layers:
+            return self.shape_layers[ref_layer - 1]
+
+        if ref_layer == 1:
+            return self.shape_top
+        elif ref_layer == 32:
+            return self.shape_bottom
+        else:
+            return self.shape_middle
+
+
     def draw_svg(self, dwg, offset, zoom) -> None:
         """
         Draw pcb record using svgwrite.
@@ -174,23 +196,27 @@ class PcbPad(GenericPCBRecord):
         # Draw Pads
         # TODO: For now only Bottom and/or Top are implemented
         if self.layer == 1:
+            shape_top = self.get_shape_for_layer(1)
             if not self.tenting_top:
-                self._draw_svg_pad_element(dwg, offset, zoom, self.size_top.expand(solder_mask), self.shape_top, 37, 1)
-            self._draw_svg_pad_element(dwg, offset, zoom, self.size_top, self.shape_top, 1)
-            
-        elif self.layer == 32:
-            if not self.tenting_bottom:
-                self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom.expand(solder_mask), self.shape_bottom, 38, 32)
-            self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom, self.shape_bottom, 32)
-            
-        elif self.layer == 74:
-            if not self.tenting_top:
-                self._draw_svg_pad_element(dwg, offset, zoom, self.size_top.expand(solder_mask), self.shape_top, 37, 1)
-            self._draw_svg_pad_element(dwg, offset, zoom, self.size_top, self.shape_top, 1)   
+                self._draw_svg_pad_element(dwg, offset, zoom, self.size_top.expand(solder_mask), shape_top, 37, 1)
+            self._draw_svg_pad_element(dwg, offset, zoom, self.size_top, shape_top, 1)
 
+        elif self.layer == 32:
+            shape_bottom = self.get_shape_for_layer(32)
             if not self.tenting_bottom:
-                self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom.expand(solder_mask), self.shape_bottom, 38, 32)            
-            self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom, self.shape_bottom, 32)
+                self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom.expand(solder_mask), shape_bottom, 38, 32)
+            self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom, shape_bottom, 32)
+
+        elif self.layer == 74:
+            shape_top = self.get_shape_for_layer(1)
+            if not self.tenting_top:
+                self._draw_svg_pad_element(dwg, offset, zoom, self.size_top.expand(solder_mask), shape_top, 37, 1)
+            self._draw_svg_pad_element(dwg, offset, zoom, self.size_top, shape_top, 1)
+
+            shape_bottom = self.get_shape_for_layer(32)
+            if not self.tenting_bottom:
+                self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom.expand(solder_mask), shape_bottom, 38, 32)
+            self._draw_svg_pad_element(dwg, offset, zoom, self.size_bottom, shape_bottom, 32)
             
         
         # Draw hole
